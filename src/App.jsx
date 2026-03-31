@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 // 確保所有圖示都已匯入
 import { Copy, CheckCircle, Heart, Calendar, CreditCard, Info, MapPin, AlertCircle, X, Send, Sparkles, Check, ChevronDown, Clock, UserCheck, ShieldCheck, Star, ArrowRight, HelpCircle, Loader2, AlertTriangle, Building2, Home, Gift, Quote, Camera, ZoomIn, Image as ImageIcon, Map as MapIcon, Activity, Feather, Award, Car, MessageCircle, Crown } from 'lucide-react';
 
-import { LINE_LINK, LINE_ID, GOOGLE_SCRIPT_URL, GOOGLE_SHEET_NAME, getDriveImage, IMAGES, PRODUCTS, STUDIOS, REVIEWS, QA_LIST } from './config';
+import { LINE_LINK, LINE_ID, LIFF_ID, GOOGLE_SCRIPT_URL, GOOGLE_SHEET_NAME, getDriveImage, IMAGES, PRODUCTS, STUDIOS, REVIEWS, QA_LIST } from './config';
 
 const Footer = () => (
     <div className="mt-16 pt-8 border-t border-[#E5DFD9] text-center text-[#9A8F85] text-[10px] tracking-widest uppercase pb-24">
@@ -423,8 +423,8 @@ export default function App() {
     addLine: false
   });
 
-  const [isModalOpen, setIsModalOpen] = useState(false); 
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false); 
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [orderText, setOrderText] = useState('');
   const [copied, setCopied] = useState(false);
   const [accountCopied, setAccountCopied] = useState(false);
@@ -432,6 +432,11 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+
+  // LINE LIFF 狀態
+  const [liffReady, setLiffReady] = useState(false);
+  const [isInLineClient, setIsInLineClient] = useState(false);
+  const [lineSending, setLineSending] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -474,6 +479,25 @@ export default function App() {
         setUserInfo(prev => ({ ...prev, postpartumDuration: durationStr }));
     }
   }, [userInfo.productionDate, userInfo.birthType]);
+
+  // LINE LIFF 初始化
+  useEffect(() => {
+    if (!LIFF_ID || !window.liff) return;
+    const initLiff = async () => {
+      try {
+        await window.liff.init({ liffId: LIFF_ID });
+        setLiffReady(true);
+        setIsInLineClient(window.liff.isInClient());
+        if (window.liff.isLoggedIn()) {
+          const profile = await window.liff.getProfile();
+          setUserInfo(prev => ({ ...prev, lineName: prev.lineName || profile.displayName }));
+        }
+      } catch (err) {
+        console.error('LIFF init error:', err);
+      }
+    };
+    initLiff();
+  }, []);
 
   const toggleProduct = (productId) => {
     if (productId === 1) return;
@@ -724,6 +748,34 @@ ${itemsText}
       alert("瀏覽器不支援自動複製，請手動複製");
     }
     document.body.removeChild(textArea);
+  };
+
+  const handleLineLogin = async () => {
+    if (!liffReady || !window.liff) return;
+    if (!window.liff.isLoggedIn()) {
+      window.liff.login();
+    } else {
+      try {
+        const profile = await window.liff.getProfile();
+        setUserInfo(prev => ({ ...prev, lineName: profile.displayName }));
+      } catch (err) {
+        console.error('LINE profile error:', err);
+      }
+    }
+  };
+
+  const handleLineSend = async () => {
+    if (!liffReady || !window.liff || !isInLineClient) return;
+    setLineSending(true);
+    try {
+      await window.liff.sendMessages([{ type: 'text', text: orderText }]);
+      setIsSuccessModalOpen(false);
+    } catch (err) {
+      console.error('LINE sendMessages error:', err);
+      alert('傳送失敗，請手動複製後貼至 LINE。');
+    } finally {
+      setLineSending(false);
+    }
   };
 
   const openGoogleMap = () => {
@@ -1034,8 +1086,16 @@ ${itemsText}
                             </div>
                             <div>
                                 <label className="block text-sm font-bold text-[#4A4238] tracking-wide mb-2">LINE 名稱 <span className="text-[#C18C5D]">*</span></label>
-                                <input type="text" value={userInfo.lineName} onChange={e => setUserInfo({...userInfo, lineName: e.target.value})} 
-                                    className={`w-full px-4 py-3 bg-[#F5F2EF] rounded-lg outline-none text-[#4A4238] focus:ring-1 focus:ring-[#B08D55] focus:bg-white font-medium border ${errors.lineName ? 'border-red-400 bg-red-50' : 'border-transparent'}`} placeholder="以便核對身份"/>
+                                <div className="flex gap-2">
+                                    <input type="text" value={userInfo.lineName} onChange={e => setUserInfo({...userInfo, lineName: e.target.value})}
+                                        className={`flex-1 px-4 py-3 bg-[#F5F2EF] rounded-lg outline-none text-[#4A4238] focus:ring-1 focus:ring-[#B08D55] focus:bg-white font-medium border ${errors.lineName ? 'border-red-400 bg-red-50' : 'border-transparent'}`} placeholder="以便核對身份"/>
+                                    {liffReady && (
+                                        <button type="button" onClick={handleLineLogin}
+                                            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 bg-[#06C755] text-white text-xs font-bold rounded-lg hover:bg-[#05b64d] transition-colors whitespace-nowrap">
+                                            <MessageCircle size={14}/>LINE帶入
+                                        </button>
+                                    )}
+                                </div>
                                 {errors.lineName && <p className="text-red-500 text-xs mt-1 font-bold flex items-center gap-1"><AlertCircle size={12}/> {errors.lineName}</p>}
                             </div>
                         </div>
@@ -1184,12 +1244,28 @@ ${itemsText}
                   <div className="flex gap-5">
                       <div className="w-10 h-10 bg-[#4A4238] text-white font-serif flex items-center justify-center flex-shrink-0 text-lg rounded-full shadow-md">2</div>
                       <div className="flex-1">
-                          <p className="font-bold text-[#4A4238] mb-1 text-sm uppercase tracking-wider">前往官方 LINE 貼上資訊</p>
-                          <p className="text-[11px] text-[#B08D55] font-bold mb-3">請將剛剛複製的內容<span className="underline font-black mx-1">貼上並傳送</span>，以完成預約核對</p>
-                          <a href={LINE_LINK} target="_blank" rel="noreferrer" className="block w-full bg-[#06C755] text-white py-4 text-center text-sm font-bold hover:bg-[#05b64d] transition-all tracking-widest uppercase rounded-lg shadow-xl shadow-green-200 transform active:scale-95 flex items-center justify-center gap-2 group border-b-4 border-[#048C3A]">
-                             <Send size={18} className="group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" /> 
-                             立即傳送以完成報名
-                          </a>
+                          {isInLineClient ? (
+                              <>
+                                  <p className="font-bold text-[#4A4238] mb-1 text-sm uppercase tracking-wider">一鍵傳送訂單</p>
+                                  <p className="text-[11px] text-[#B08D55] font-bold mb-3">點擊下方按鈕，系統將自動傳送訂單資訊至 LINE</p>
+                                  <button onClick={handleLineSend} disabled={lineSending}
+                                      className="w-full bg-[#06C755] text-white py-4 text-sm font-bold hover:bg-[#05b64d] transition-all tracking-widest uppercase rounded-lg shadow-xl shadow-green-200 transform active:scale-95 flex items-center justify-center gap-2 group border-b-4 border-[#048C3A] disabled:opacity-70 disabled:cursor-not-allowed">
+                                      {lineSending
+                                          ? <><Loader2 size={18} className="animate-spin"/> 傳送中...</>
+                                          : <><Send size={18} className="group-hover:-translate-y-0.5 transition-transform"/> 一鍵傳送至 LINE</>
+                                      }
+                                  </button>
+                              </>
+                          ) : (
+                              <>
+                                  <p className="font-bold text-[#4A4238] mb-1 text-sm uppercase tracking-wider">前往官方 LINE 貼上資訊</p>
+                                  <p className="text-[11px] text-[#B08D55] font-bold mb-3">請將剛剛複製的內容<span className="underline font-black mx-1">貼上並傳送</span>，以完成預約核對</p>
+                                  <a href={LINE_LINK} target="_blank" rel="noreferrer" className="block w-full bg-[#06C755] text-white py-4 text-center text-sm font-bold hover:bg-[#05b64d] transition-all tracking-widest uppercase rounded-lg shadow-xl shadow-green-200 transform active:scale-95 flex items-center justify-center gap-2 group border-b-4 border-[#048C3A]">
+                                      <Send size={18} className="group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform"/>
+                                      立即傳送以完成報名
+                                  </a>
+                              </>
+                          )}
                       </div>
                   </div>
               </div>
