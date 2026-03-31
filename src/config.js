@@ -1,6 +1,9 @@
 // ⚠️ 官方 LINE 連結
-export const LINE_LINK = "https://lin.ee/qmFjzVr"; 
+export const LINE_LINK = "https://lin.ee/qmFjzVr";
 export const LINE_ID = "@ybc0766y";
+
+// ⚠️ LINE LIFF ID（請至 LINE Developers Console 建立 LIFF 應用程式後填入）
+export const LIFF_ID = "";
 
 // ⚠️ Google Apps Script 部署後的網址 (已更新為您提供的網址)
 export const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyD_v9aPQOXm_jTXCu4Y53t-FbH-aDN8Bnnc8f5R7e_V8rrth60yKR3Xd_6um6zaQc7/exec"; 
@@ -12,7 +15,7 @@ export const GOOGLE_SHEET_NAME = "課程名單";
 export const getDriveImage = (url) => {
   if (!url) return "";
   if (url.includes('unsplash.com') || url.includes('imgur.com')) return url;
-  export const idMatch = url.match(/\/d\/(.*?)\/view/) || url.match(/id=(.*?)$/);
+  const idMatch = url.match(/\/d\/(.*?)\/view/) || url.match(/id=(.*?)$/);
   if (idMatch && idMatch[1]) {
     return `https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w1920`;
   }
